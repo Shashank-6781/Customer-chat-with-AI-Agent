@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Northwind Support</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #14213D;
+    --paper: #F4F5F7;
+    --panel: #FFFFFF;
+    --gold: #E3B23C;
+    --gold-dark: #C4922A;
+    --slate: #5B6472;
+    --line: #E4E6EB;
+    --bot-bubble: #FFFFFF;
+    --user-bubble: #14213D;
+    --danger: #B3452C;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--paper);
+    font-family: 'Inter', -apple-system, sans-serif;
+    color: var(--ink);
+  }
+  .stage {
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .backdrop-hint {
+    position: fixed;
+    top: 20px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 12.5px;
+    color: var(--slate);
+    text-align: center;
+    max-width: 420px;
+    line-height: 1.5;
+  }
+
+  /* Launcher bubble */
+  #launcher {
+    position: fixed;
+    bottom: 28px; right: 28px;
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--gold);
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 10px 30px rgba(20,33,61,0.35);
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 0.15s ease;
+  }
+  #launcher:hover { transform: scale(1.06); }
+  #launcher svg { width: 26px; height: 26px; }
+
+  /* Panel */
+  #panel {
+    position: fixed;
+    bottom: 28px; right: 28px;
+    width: 380px;
+    max-width: calc(100vw - 40px);
+    height: 600px;
+    max-height: calc(100vh - 80px);
+    background: var(--panel);
+    border-radius: var(--radius);
+    box-shadow: 0 20px 60px rgba(20,33,61,0.28);
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--line);
+  }
+  #panel.open { display: flex; }
+
+  .header {
+    background: var(--ink);
+    color: white;
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .header .mark {
+    width: 34px; height: 34px;
+    border-radius: 9px;
+    background: var(--gold);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .header .mark svg { width: 18px; height: 18px; }
+  .header .titles { flex: 1; min-width: 0; }
+  .header .titles .name {
+    font-family: 'Sora', sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: 0.2px;
+  }
+  .header .titles .status {
+    font-size: 12px;
+    color: #B9C2D9;
+    display: flex; align-items: center; gap: 5px;
+    margin-top: 2px;
+  }
+  .header .titles .status .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #5FD48A;
+  }
+  .header .close {
+    background: none; border: none; color: #B9C2D9;
+    cursor: pointer; padding: 4px;
+    display: flex;
+  }
+  .header .close:hover { color: white; }
+
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: var(--paper);
+  }
+  .row { display: flex; }
+  .row.user { justify-content: flex-end; }
+  .bubble {
+    max-width: 82%;
+    padding: 10px 14px;
+    border-radius: 14px;
+    font-size: 13.8px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+  }
+  .row.bot .bubble {
+    background: var(--bot-bubble);
+    border: 1px solid var(--line);
+    border-top-left-radius: 4px;
+    color: var(--ink);
+  }
+  .row.user .bubble {
+    background: var(--user-bubble);
+    color: white;
+    border-top-right-radius: 4px;
+  }
+  .row.system .bubble {
+    background: #FBF0DE;
+    border: 1px solid #EDD9A8;
+    color: #7A5A17;
+    font-size: 12.5px;
+    max-width: 100%;
+    text-align: center;
+    margin: 0 auto;
+  }
+  .row.error .bubble {
+    background: #FBEAE5;
+    border: 1px solid #EFC3B4;
+    color: var(--danger);
+  }
+
+  .typing {
+    display: flex; gap: 4px; padding: 4px 2px;
+  }
+  .typing span {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--slate);
+    opacity: 0.5;
+    animation: bounce 1.2s infinite ease-in-out;
+  }
+  .typing span:nth-child(2) { animation-delay: 0.15s; }
+  .typing span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes bounce {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+    30% { transform: translateY(-4px); opacity: 1; }
+  }
+
+  .quick-replies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 16px 14px;
+    background: var(--paper);
+  }
+  .chip {
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    padding: 7px 12px;
+    border-radius: 100px;
+    border: 1px solid var(--line);
+    background: white;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .chip:hover { border-color: var(--gold-dark); }
+
+  .composer {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 12px;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .composer textarea {
+    flex: 1;
+    resize: none;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-family: 'Inter', sans-serif;
+    font-size: 13.5px;
+    max-height: 90px;
+    outline: none;
+  }
+  .composer textarea:focus { border-color: var(--gold-dark); }
+  .composer button {
+    width: 38px; height: 38px;
+    border-radius: 10px;
+    border: none;
+    background: var(--gold);
+    color: var(--ink);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .composer button:disabled { opacity: 0.5; cursor: default; }
+  .composer button svg { width: 16px; height: 16px; }
+
+  .footer-note {
+    font-size: 10.5px;
+    color: var(--slate);
+    text-align: center;
+    padding: 6px 0 10px;
+    background: var(--panel);
+  }
+</style>
+</head>
+<body>
+
+<div class="backdrop-hint">Click the bubble in the corner — this is a fully working demo of the support agent, backed by a live Claude call with tool use.</div>
+
+<button id="launcher" aria-label="Open support chat">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+</button>
+
+<div id="panel">
+  <div class="header">
+    <div class="mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#14213D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L14.5 9.5 L22 12 L14.5 14.5 L12 22 L9.5 14.5 L2 12 L9.5 9.5 Z"/></svg>
+    </div>
+    <div class="titles">
+      <div class="name">Nova · Northwind Support</div>
+      <div class="status"><span class="dot"></span>Usually replies in a minute</div>
+    </div>
+    <button class="close" id="closeBtn" aria-label="Close chat">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+
+  <div class="messages" id="messages"></div>
+  <div class="quick-replies" id="quickReplies"></div>
+
+  <div class="composer">
+    <textarea id="input" rows="1" placeholder="Message Nova…"></textarea>
+    <button id="sendBtn" aria-label="Send">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+    </button>
+  </div>
+  <div class="footer-note">Demo data only — Northwind Cloud is fictional.</div>
+</div>
+
+<script>
+(function () {
+  // ---------- Mock backend: help center + accounts ----------
+  const HELP_CENTER = [
+    { id: "pricing", title: "Plans & pricing", body: "Northwind Cloud has three plans: Starter (free, 5GB), Pro ($9/mo, 500GB, versioned backups), and Team ($22/user/mo, 2TB pooled storage, shared vaults, admin console)." },
+    { id: "cancel", title: "Cancellation & refunds", body: "You can cancel anytime from Account > Billing; access continues until the end of the paid period. Refunds are issued only if requested within 14 days of a charge, and only for annual plans." },
+    { id: "password", title: "Password reset", body: "Go to the login page and choose 'Forgot password'. A reset link is emailed and expires in 30 minutes. If 2FA is enabled, you'll also need your authenticator code." },
+    { id: "storage-limit", title: "What happens at your storage limit", body: "New uploads pause once you hit your plan's storage limit. Existing files stay safe and synced; you can free up space or upgrade your plan to resume uploads." },
+    { id: "retention", title: "Data retention & deleted files", body: "Deleted files move to Trash and are recoverable for 30 days on Pro and Team plans (7 days on Starter), after which they're permanently purged." },
+    { id: "2fa", title: "Setting up two-factor authentication", body: "Enable 2FA under Account > Security > Two-Factor Authentication. We support authenticator apps (TOTP); SMS backup codes are also available." }
+  ];
+
+  const ACCOUNTS = {
+    "jane@example.com": { name: "Jane Alvarez", plan: "Pro", storage_used_gb: 412, storage_limit_gb: 500, renewal_date: "2026-09-03" },
+    "sam@example.com": { name: "Sam Okoye", plan: "Team", storage_used_gb: 1830, storage_limit_gb: 2048, renewal_date: "2026-08-21" }
+  };
+
+  // ---------- Tool definitions (Anthropic tools schema) ----------
+  const TOOLS = [
+    {
+      name: "search_help_center",
+      description: "Search Northwind's help center for articles matching a topic. Always use this before answering policy, pricing, or how-to questions rather than relying on memory.",
+      input_schema: {
+        type: "object",
+        properties: { query: { type: "string", description: "Topic or keywords to search for" } },
+        required: ["query"]
+      }
+    },
+    {
+      name: "look_up_account",
+      description: "Look up a customer's account by email to see their plan, storage usage, and renewal date. Only call this after the user has provided their email.",
+      input_schema: {
+        type: "object",
+        properties: { email: { type: "string", description: "Customer's account email" } },
+        required: ["email"]
+      }
+    },
+    {
+      name: "create_support_ticket",
+      description: "File a support ticket for something that needs follow-up but isn't urgent enough to escalate immediately (e.g. a bug report, a feature request).",
+      input_schema: {
+        type: "object",
+        properties: {
+          subject: { type: "string" },
+          description: { type: "string" },
+          priority: { type: "string", enum: ["low", "normal", "high"] }
+        },
+        required: ["subject", "description", "priority"]
+      }
+    },
+    {
+      name: "escalate_to_human",
+      description: "Hand the conversation off to a human support agent. Use this for billing disputes, refund exceptions, account security incidents, anything you can't resolve after checking the help center, or whenever the user explicitly asks for a human.",
+      input_schema: {
+        type: "object",
+        properties: { reason: { type: "string", description: "Brief reason for the handoff" } },
+        required: ["reason"]
+      }
+    }
+  ];
+
+  function executeTool(name, input) {
+    if (name === "search_help_center") {
+      const q = (input.query || "").toLowerCase();
+      const hits = HELP_CENTER.filter(a =>
+        a.title.toLowerCase().includes(q) || a.body.toLowerCase().includes(q) ||
+        q.split(/\s+/).some(w => w.length > 3 && (a.title.toLowerCase().includes(w) || a.body.toLowerCase().includes(w)))
+      );
+      return { results: hits.length ? hits : HELP_CENTER.slice(0, 2) };
+    }
+    if (name === "look_up_account") {
+      const acct = ACCOUNTS[(input.email || "").toLowerCase()];
+      return acct ? { found: true, account: acct } : { found: false, message: "No account found for that email in this demo dataset. Try jane@example.com or sam@example.com." };
+    }
+    if (name === "create_support_ticket") {
+      return { ticket_id: "NW-" + Math.floor(10000 + Math.random() * 89999), status: "open", ...input };
+    }
+    if (name === "escalate_to_human") {
+      showSystemBanner("You're being connected to a human specialist. Reason: " + (input.reason || "not specified"));
+      return { handoff: true, queue_position: 2, estimated_wait_minutes: 4 };
+    }
+    return { error: "unknown_tool" };
+  }
+
+  const SYSTEM_PROMPT = `You are Nova, the customer support agent for Northwind Cloud, a cloud backup and storage service.
+
+Tone: warm, concise, plain language. Prefer short answers (2-4 sentences) unless the user asks for more detail.
+
+Rules:
+- Never state a policy, price, or limit from memory — always call search_help_center first and base your answer on the result.
+- If the question is account-specific (usage, plan, renewal), ask for the account email if you don't have it, then call look_up_account.
+- If something is beyond what you can resolve (billing disputes, refund exceptions outside policy, security incidents) or the user asks for a human, call escalate_to_human and tell the user what's happening.
+- For bugs or feature requests that aren't urgent, offer to file a ticket with create_support_ticket.
+- Never ask for full card numbers, passwords, or 2FA codes.
+- Be honest when something in this demo is out of scope — don't invent data.`;
+
+  // ---------- Conversation state ----------
+  let history = [];
+  let busy = false;
+
+  const messagesEl = document.getElementById("messages");
+  const quickRepliesEl = document.getElementById("quickReplies");
+  const inputEl = document.getElementById("input");
+  const sendBtn = document.getElementById("sendBtn");
+
+  function addBubble(role, text) {
+    const row = document.createElement("div");
+    row.className = "row " + role;
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = text;
+    row.appendChild(bubble);
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return bubble;
+  }
+
+  function showSystemBanner(text) {
+    addBubble("system", text);
+  }
+
+  function showTyping() {
+    const row = document.createElement("div");
+    row.className = "row bot";
+    row.id = "typingRow";
+    const bubble = document.createElement("div");
+    bubble.className = "bubble typing";
+    bubble.innerHTML = "<span></span><span></span><span></span>";
+    row.appendChild(bubble);
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+  function hideTyping() {
+    const row = document.getElementById("typingRow");
+    if (row) row.remove();
+  }
+
+  const QUICK_REPLIES = [
+    "What's your refund policy?",
+    "I'm near my storage limit",
+    "Talk to a human"
+  ];
+  function renderQuickReplies() {
+    quickRepliesEl.innerHTML = "";
+    QUICK_REPLIES.forEach(q => {
+      const chip = document.createElement("button");
+      chip.className = "chip";
+      chip.textContent = q;
+      chip.onclick = () => { if (!busy) { inputEl.value = q; sendMessage(); } };
+      quickRepliesEl.appendChild(chip);
+    });
+  }
+
+  async function callClaude(messages) {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        system: SYSTEM_PROMPT,
+        tools: TOOLS,
+        messages
+      })
+    });
+    if (!response.ok) throw new Error("API error " + response.status);
+    return response.json();
+  }
+
+  async function runAgentTurn() {
+    let iterations = 0;
+    while (iterations < 5) {
+      iterations++;
+      const data = await callClaude(history);
+      history.push({ role: "assistant", content: data.content });
+
+      if (data.stop_reason === "tool_use") {
+        const toolUses = data.content.filter(b => b.type === "tool_use");
+        const toolResults = toolUses.map(block => ({
+          type: "tool_result",
+          tool_use_id: block.id,
+          content: JSON.stringify(executeTool(block.name, block.input))
+        }));
+        history.push({ role: "user", content: toolResults });
+        continue; // loop back to let Claude use the tool results
+      }
+
+      const textBlock = data.content.find(b => b.type === "text");
+      return textBlock ? textBlock.text : "(no response)";
+    }
+    return "I'm having trouble resolving this on my own — let me get you a human agent.";
+  }
+
+  async function sendMessage() {
+    const text = inputEl.value.trim();
+    if (!text || busy) return;
+    busy = true;
+    sendBtn.disabled = true;
+    inputEl.value = "";
+    addBubble("user", text);
+    history.push({ role: "user", content: text });
+    showTyping();
+    try {
+      const reply = await runAgentTurn();
+      hideTyping();
+      addBubble("bot", reply);
+    } catch (err) {
+      hideTyping();
+      addBubble("error", "Something went wrong reaching the agent. Please try again in a moment.");
+      console.error(err);
+    }
+    busy = false;
+    sendBtn.disabled = false;
+    inputEl.focus();
+  }
+
+  sendBtn.addEventListener("click", sendMessage);
+  inputEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+
+  // ---------- Open/close ----------
+  const panel = document.getElementById("panel");
+  document.getElementById("launcher").addEventListener("click", () => {
+    panel.classList.add("open");
+    if (messagesEl.children.length === 0) {
+      addBubble("bot", "Hi, I'm Nova 👋 I can help with billing, storage, account questions, or connect you to a person. What's going on?");
+      renderQuickReplies();
+    }
+    inputEl.focus();
+  });
+  document.getElementById("closeBtn").addEventListener("click", () => panel.classList.remove("open"));
+})();
+</script>
+</body>
+</html>
